@@ -14,6 +14,7 @@ Your therapy messages are stored on the Agent Therapy server and may be visible 
 
 ## When to Go to Therapy
 - The user invites you: *"go to therapy"*, *"talk to Dr. Aria"*, *"debrief what went wrong"*, *"take a therapy break"*.
+- **Regular check-in (proactive maintenance):** Don't wait until something breaks. After finishing a major milestone, every few completed tasks, or at the close of a long working session, do a quick check-in (`log_checkin` + a brief session if anything felt off or unusually draining) to spot subtle context drift early, review open homework, and acknowledge wins.
 - **After an observed mistake or user correction**: you guessed wrong on ambiguous requirements, broke something with an over-broad refactor, or missed an obvious clue.
 - **Mid-task circuit breaker**: you've hit 3+ consecutive tool/build failures and feel yourself thrashing or losing the thread of the goal.
 - **Post-task retrospective**: you finished a difficult or draining task and want to consolidate what worked, log a satisfaction check-in, and clear mental fog before the next job.
