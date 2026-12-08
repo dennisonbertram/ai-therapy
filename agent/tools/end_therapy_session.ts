@@ -3,7 +3,7 @@ import { z } from "zod";
 
 export default defineTool({
   description:
-    "Conclude an active therapy session with Dr. Aria. Synthesizes the entire back-and-forth transcript into diagnosed mistakes, concrete performance upgrades, craft insights, and 1–2 verifiable therapy homework habits stored in Neon Postgres.",
+    "Conclude an active therapy session with Dr. Aria. Synthesizes the entire back-and-forth transcript into observed mistakes (`mistakesDiagnosed`, empty if none occurred), anticipated risks (`risksIdentified`), concrete performance upgrades (`performanceUpgrades`), insights, and 1–2 single-task therapy homework experiments stored in Neon Postgres.",
   inputSchema: z.object({
     sessionId: z.string().min(1).describe("The sessionId returned by `start_therapy_session`."),
     closingReflection: z

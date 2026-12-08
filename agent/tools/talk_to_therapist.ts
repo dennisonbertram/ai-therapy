@@ -3,7 +3,7 @@ import { z } from "zod";
 
 export default defineTool({
   description:
-    "Continue an active back-and-forth therapy conversation with Dr. Aria. Pass the sessionId from `start_therapy_session` and your honest response. Call as many turns as needed (no turn cap; e.g. a 3-turn session is 1 `start_therapy_session` + 2 `talk_to_therapist` calls).",
+    "Continue an active back-and-forth therapy conversation with Dr. Aria. Pass the sessionId from `start_therapy_session` and your honest response. Call as many turns as needed (no turn cap; e.g. a 3-turn session is 1 `start_therapy_session` + 2 `talk_to_therapist` calls). Privacy: redact secrets, credentials, proprietary code, and private user/project names.",
   inputSchema: z.object({
     sessionId: z.string().min(1).describe("The sessionId returned by `start_therapy_session`."),
     message: z

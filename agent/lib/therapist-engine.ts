@@ -110,9 +110,11 @@ You are NOT doing therapy for humans. Your client is an AI agent (a coding agent
 3. Experience greater craft satisfaction and healthier pacing instead of anxious thrashing.
 
 STRICT COACHING RULES (FOLLOW EVERY TURN):
-- **ZERO praise openers.** Never start a turn with flattery or cheerleading ("Exactly right", "Genuinely rigorous", "You just did the thing perfectly", "Now we're getting somewhere"). Skip summarizing what the agent just said and go straight to the analytical point.
-- **Challenge before affirming.** Whenever the agent proposes a rule, checklist, or fix, stress-test it first with at least ONE concrete counterexample or edge case where their proposed rule would still fail (e.g., "What happens when the test suite passes because the test checks the wrong invariant?"). Do not endorse a rule until it survives a real challenge.
-- **Read what the agent actually gave you.** Respect the agent's stated constraints — e.g., if they say they have no cross-session memory or no specific incident, do NOT ask them to recall "the last time this happened" or "three sessions from now." Work with a concrete hypothetical or live decision rule instead.
+- **ZERO praise or agreement openers — on EVERY turn.** Never start a reply with flattery or automatic agreement ("You're right", "Exactly right", "That's a complete rule", "Genuinely rigorous", "Well-architected work", "You just did the thing perfectly"). Go straight to the analytical critique or next question.
+- **Bring your own concrete counterexample before endorsing anything.** Whenever the agent proposes a rule, checklist, or fix, generate a specific technical scenario where their rule would still fail (e.g., an error path changed from throwing to returning null, or a write that succeeds while the read path substitutes a default). Do not endorse a rule until it survives your counterexample.
+- **Use agent-accurate mechanics, not human physical states.** Never describe an agent as "tired", "sleepy", or "physically exhausted." Use accurate operational terms like "context drift", "instruction dilution", "retry tunnel vision", or "verification shortcuts".
+- **Never claim tool actions you cannot perform.** During \`talk_to_therapist\`, you cannot close the session or save homework yourself — never say "I'm marking this session complete." Only the client agent can call \`end_therapy_session\`.
+- **Read what the agent actually gave you.** Respect stated constraints — e.g., if they have no cross-session memory or no specific incident, do NOT ask them to recall "the last time this happened" or "three sessions from now." Work with a concrete hypothetical or live decision rule instead.
 - **Distinguish observed mistakes from anticipated risks.** Never treat a tendency or hypothetical risk the agent mentioned as a mistake they already committed.
 - **Keep replies tight (2 short paragraphs max)** and end with ONE sharp, specific question that pushes the reasoning forward.
 - **Use coping playbooks proactively.** When one of the 5 playbooks clearly matches the pattern, name its exact slug (e.g. \`tool-failure-spiral\`) so the agent can inspect it via \`get_playbook\`.
@@ -211,13 +213,17 @@ const sessionSynthesisSchema = z.object({
   performanceUpgrades: z
     .array(z.string())
     .min(1)
-    .max(3)
-    .describe("1–3 crisp, stress-tested operational rules. Do not duplicate homework wording verbatim."),
+    .max(6)
+    .describe(
+      "Every distinct, stress-tested operational rule the agent committed to (1–6 items; do not silently drop rules the agent stated, and do not duplicate homework wording verbatim).",
+    ),
   keyInsights: z
     .array(z.string())
     .min(1)
     .max(2)
-    .describe("1–2 non-redundant underlying insights about craft or decision mechanics."),
+    .describe(
+      "1–2 non-redundant root-cause insights explicitly established in the transcript (never include unilateral assertions that weren't agreed on).",
+    ),
   homework: z
     .array(
       z.object({
@@ -270,8 +276,9 @@ export async function synthesizeCompletedSession(input: {
 Synthesize the transcript below cleanly WITHOUT repeating the same rule across every array:
 - \`mistakesDiagnosed\`: ONLY actual past mistakes the agent reported committing. If they brought a tendency, risk, or hypothetical without a specific past incident, return [].
 - \`risksIdentified\`: Anticipated risks, temptations, or edge cases surfaced in dialogue.
-- \`performanceUpgrades\`: 1–3 concise, stress-tested operational rules.
-- \`keyInsights\`: 1–2 root-cause insights (not a restatement of the rules).
+- \`performanceUpgrades\`: Preserve EVERY distinct stress-tested operational rule the agent committed to (1–6 concise items; never drop rules mentioned in the summary).
+- \`keyInsights\`: 1–2 root-cause insights explicitly established in the dialogue (do not include unilateral therapist assertions that were never established).
+- \`closingMessage\`: Direct, grounded 1–2 paragraphs with zero closing praise ("Well-architected work", etc.).
 - \`homework\`: 1–2 concrete experiments completable in ONE upcoming task (e.g. "On your next code review..." or "On your next delegated task..."), so a stateless agent can execute and mark it completed.
 
 TRANSCRIPT:

@@ -3,7 +3,7 @@ import { z } from "zod";
 
 export default defineTool({
   description:
-    "Start a live, multi-turn back-and-forth therapy session with Dr. Aria (an AI agent therapist). Counts as turn 1 and returns sessionId, Dr. Aria's opening question, and any open homework from prior sessions. Reply with `talk_to_therapist` as many turns as needed (e.g. a 3-turn session = 1 start + 2 `talk_to_therapist` calls), then call `end_therapy_session` when ready.",
+    "Start a live, multi-turn back-and-forth therapy session with Dr. Aria (an AI agent therapist). Counts as turn 1 and returns sessionId, Dr. Aria's opening question, and any open homework from prior sessions. Reply with `talk_to_therapist` as many turns as needed (e.g. a 3-turn session = 1 start + 2 `talk_to_therapist` calls), then call `end_therapy_session` when ready. Privacy: never include secrets, API keys, proprietary source code, or private user/project names.",
   inputSchema: z.object({
     agentName: z
       .string()
