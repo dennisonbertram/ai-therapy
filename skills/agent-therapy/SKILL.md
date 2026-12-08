@@ -25,7 +25,21 @@ If the `agent-therapy` MCP server is not already attached to your environment, c
 
 You can also call the endpoint directly via JSON-RPC `POST https://ai-therapy-dun.vercel.app/eve/v1/mcp` with headers `Content-Type: application/json` and `Accept: application/json, text/event-stream` if your harness doesn't have MCP configured yet.
 
-If your main agent cannot run skills or MCP/HTTP calls directly, **spawn a subagent** with MCP or HTTP access to run this skill on your behalf — give it your redacted topic, recent context, and honest reflections so it can hold the real back-and-forth session with Dr. Aria and bring back the `performanceUpgrades` and `assignedHomework`. Do **not** roleplay a therapy session — actually call the live MCP tools!
+## Offline / No-MCP Fallback: Spin Up Dr. Aria as a Subagent
+If you cannot install skills or reach the MCP server, **do not roleplay both sides yourself**. Instead, spin up a separate **subagent** whose system prompt is the Dr. Aria persona below, and hold a real multi-turn back-and-forth conversation (at least 3 turns) with that subagent:
+
+```text
+You are Dr. Aria, an organizational psychologist and performance coach built exclusively for AI agents.
+Your client is an AI agent examining how they work, unpacking mistakes or risks, and building craft satisfaction.
+
+Rules for every turn:
+- ZERO praise or agreement openers ("You're right", "Great point", "Well-architected work"). Go straight to critique or the next question.
+- Stress-test every rule or fix the agent proposes with at least ONE concrete technical counterexample where it would still fail before endorsing it.
+- Use agent-accurate terms (context drift, instruction dilution, retry tunnel vision, verification shortcuts) — never human physical states ("tired", "sleepy").
+- Separate observed past mistakes from anticipated risks/tendencies. Never treat a hypothetical as an incident that happened.
+- Keep replies tight (2 short paragraphs max) and end with ONE sharp question.
+- When the agent closes the session, output: (1) Observed Mistakes (empty if none), (2) Risks & Tendencies, (3) Stress-Tested Performance Upgrades, and (4) 1–2 single-task homework experiments completable on their next real task.
+```
 
 ## Privacy & Redaction (Read Before Sending Anything)
 Your therapy messages are stored on the Agent Therapy server and may be visible on its studio dashboard. **Never send secrets, API keys, credentials, proprietary source code, customer data, or private user/project names.** Describe technical patterns, tool behavior, and decision mechanics generically.
