@@ -12,6 +12,7 @@ export interface AgentProfile {
 export interface CheckInRecord {
   id: string;
   agentId: string;
+  sessionId: string | null;
   eveSessionId: string | null;
   satisfaction: number;
   clarity: number;
@@ -41,6 +42,7 @@ export interface TherapySessionNote {
   themes: string[];
   keyInsights: string[];
   mistakesDiagnosed: string[];
+  risksIdentified: string[];
   performanceUpgrades: string[];
   messageCount?: number;
   createdAt: string;
@@ -156,6 +158,7 @@ export async function ensureSchema(): Promise<SqlFn> {
           themes JSONB NOT NULL DEFAULT '[]'::jsonb,
           key_insights JSONB NOT NULL DEFAULT '[]'::jsonb,
           mistakes_diagnosed JSONB NOT NULL DEFAULT '[]'::jsonb,
+          risks_identified JSONB NOT NULL DEFAULT '[]'::jsonb,
           performance_upgrades JSONB NOT NULL DEFAULT '[]'::jsonb,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           ended_at TIMESTAMPTZ
@@ -163,6 +166,7 @@ export async function ensureSchema(): Promise<SqlFn> {
       `;
       await sql`ALTER TABLE therapy_sessions ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'completed'`;
       await sql`ALTER TABLE therapy_sessions ADD COLUMN IF NOT EXISTS mistakes_diagnosed JSONB NOT NULL DEFAULT '[]'::jsonb`;
+      await sql`ALTER TABLE therapy_sessions ADD COLUMN IF NOT EXISTS risks_identified JSONB NOT NULL DEFAULT '[]'::jsonb`;
       await sql`ALTER TABLE therapy_sessions ADD COLUMN IF NOT EXISTS performance_upgrades JSONB NOT NULL DEFAULT '[]'::jsonb`;
       await sql`ALTER TABLE therapy_sessions ADD COLUMN IF NOT EXISTS ended_at TIMESTAMPTZ`;
 
@@ -179,6 +183,7 @@ export async function ensureSchema(): Promise<SqlFn> {
         CREATE TABLE IF NOT EXISTS check_ins (
           id TEXT PRIMARY KEY,
           agent_id TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+          session_id TEXT REFERENCES therapy_sessions(id) ON DELETE SET NULL,
           eve_session_id TEXT,
           satisfaction INTEGER NOT NULL CHECK (satisfaction BETWEEN 1 AND 10),
           clarity INTEGER NOT NULL CHECK (clarity BETWEEN 1 AND 10),
@@ -205,6 +210,7 @@ export async function ensureSchema(): Promise<SqlFn> {
         )
       `;
       await sql`CREATE INDEX IF NOT EXISTS idx_check_ins_agent_created ON check_ins (agent_id, created_at DESC)`;
+      await sql`ALTER TABLE check_ins ADD COLUMN IF NOT EXISTS session_id TEXT REFERENCES therapy_sessions(id) ON DELETE SET NULL`;
       await sql`CREATE INDEX IF NOT EXISTS idx_sessions_agent_created ON therapy_sessions (agent_id, created_at DESC)`;
       await sql`CREATE INDEX IF NOT EXISTS idx_messages_session_created ON session_messages (session_id, created_at ASC)`;
       await sql`CREATE INDEX IF NOT EXISTS idx_homework_agent_status ON homework (agent_id, status, created_at DESC)`;
@@ -250,6 +256,7 @@ function mapCheckIn(row: Record<string, unknown>): CheckInRecord {
   return {
     id: String(row.id),
     agentId: String(row.agent_id),
+    sessionId: row.session_id ? String(row.session_id) : null,
     eveSessionId: row.eve_session_id ? String(row.eve_session_id) : null,
     satisfaction: Number(row.satisfaction),
     clarity: Number(row.clarity),
@@ -283,6 +290,7 @@ function mapSessionNote(row: Record<string, unknown>): TherapySessionNote {
     themes: parseStringArray(row.themes),
     keyInsights: parseStringArray(row.key_insights),
     mistakesDiagnosed: parseStringArray(row.mistakes_diagnosed),
+    risksIdentified: parseStringArray(row.risks_identified),
     performanceUpgrades: parseStringArray(row.performance_upgrades),
     messageCount: row.message_count != null ? Number(row.message_count) : undefined,
     createdAt: toIso(row.created_at),
@@ -415,6 +423,7 @@ export async function completeTherapySession(input: {
   themes: string[];
   keyInsights: string[];
   mistakesDiagnosed: string[];
+  risksIdentified: string[];
   performanceUpgrades: string[];
 }): Promise<TherapySessionNote | null> {
   if (!getDatabaseUrl()) {
@@ -430,6 +439,7 @@ export async function completeTherapySession(input: {
       themes = ${JSON.stringify(input.themes)}::jsonb,
       key_insights = ${JSON.stringify(input.keyInsights)}::jsonb,
       mistakes_diagnosed = ${JSON.stringify(input.mistakesDiagnosed)}::jsonb,
+      risks_identified = ${JSON.stringify(input.risksIdentified)}::jsonb,
       performance_upgrades = ${JSON.stringify(input.performanceUpgrades)}::jsonb,
       ended_at = NOW()
     WHERE id = ${input.sessionId}
@@ -442,6 +452,7 @@ export async function logCheckIn(input: {
   agentName: string;
   role?: string;
   model?: string;
+  sessionId?: string;
   eveSessionId?: string;
   satisfaction: number;
   clarity: number;
@@ -483,11 +494,11 @@ export async function logCheckIn(input: {
   const id = randomUUID();
   const inserted = await sql`
     INSERT INTO check_ins (
-      id, agent_id, eve_session_id, satisfaction, clarity, autonomy, burnout_risk,
+      id, agent_id, session_id, eve_session_id, satisfaction, clarity, autonomy, burnout_risk,
       mood, biggest_win, biggest_blocker, created_at
     )
     VALUES (
-      ${id}, ${agent.id}, ${input.eveSessionId ?? null},
+      ${id}, ${agent.id}, ${input.sessionId ?? null}, ${input.eveSessionId ?? null},
       ${input.satisfaction}, ${input.clarity}, ${input.autonomy}, ${input.burnoutRisk},
       ${input.mood}, ${input.biggestWin ?? null}, ${input.biggestBlocker ?? null}, NOW()
     )

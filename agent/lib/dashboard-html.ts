@@ -163,6 +163,7 @@ export function renderDashboardHtml(): string {
       padding: 10px 12px; border-radius: 10px; font-size: 12.5px;
     }
     .diag-box.mistakes { background: var(--terracotta-soft); color: #6E2E1C; }
+    .diag-box.risks { background: var(--ochre-soft); color: #6B4713; }
     .diag-box.upgrades { background: var(--sage-soft); color: #204535; }
     .diag-box h5 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
     .diag-box ul { padding-left: 16px; display: grid; gap: 4px; }
@@ -497,6 +498,7 @@ npx skills add dennisonbertram/ai-therapy --skill agent-therapy
         sessionsCard.innerHTML = sessions.map((s) => {
           const themes = (s.themes || []).map((t) => '<span class="badge">' + esc(t) + '</span>').join("");
           const mistakes = (s.mistakesDiagnosed || []).map((m) => '<li>' + esc(m) + '</li>').join("");
+          const risks = (s.risksIdentified || []).map((r) => '<li>' + esc(r) + '</li>').join("");
           const upgrades = (s.performanceUpgrades || []).map((u) => '<li>' + esc(u) + '</li>').join("");
           const tr = state.openTranscripts[s.id];
           const msgCount = s.messageCount || 0;
@@ -533,9 +535,10 @@ npx skills add dennisonbertram/ai-therapy --skill agent-therapy
               '</div>' +
               '<div class="session-topic">' + esc(s.topic) + '</div>' +
               (s.summary ? '<div class="session-summary">' + esc(s.summary) + '</div>' : '') +
-              ((mistakes || upgrades)
+              ((mistakes || risks || upgrades)
                 ? '<div class="diagnosis-grid">' +
-                    (mistakes ? '<div class="diag-box mistakes"><h5>Mistakes Diagnosed</h5><ul>' + mistakes + '</ul></div>' : '') +
+                    (mistakes ? '<div class="diag-box mistakes"><h5>Observed Mistakes</h5><ul>' + mistakes + '</ul></div>' : '') +
+                    (risks ? '<div class="diag-box risks"><h5>Risks &amp; Tendencies</h5><ul>' + risks + '</ul></div>' : '') +
                     (upgrades ? '<div class="diag-box upgrades"><h5>Performance Upgrades</h5><ul>' + upgrades + '</ul></div>' : '') +
                   '</div>'
                 : '') +

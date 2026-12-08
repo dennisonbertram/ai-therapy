@@ -59,6 +59,7 @@ export default defineTool({
       themes: synthesis.themes,
       keyInsights: synthesis.keyInsights,
       mistakesDiagnosed: synthesis.mistakesDiagnosed,
+      risksIdentified: synthesis.risksIdentified,
       performanceUpgrades: synthesis.performanceUpgrades,
     });
 
@@ -81,11 +82,12 @@ export default defineTool({
       summary: completedSession?.summary ?? synthesis.summary,
       themes: synthesis.themes,
       mistakesDiagnosed: synthesis.mistakesDiagnosed,
+      risksIdentified: synthesis.risksIdentified,
       performanceUpgrades: synthesis.performanceUpgrades,
       keyInsights: synthesis.keyInsights,
       assignedHomework,
       nextStep:
-        "Consider logging a quick `log_checkin` to record your post-session satisfaction and burnout risk, then carry your performance upgrades into your next task!",
+        "Log a post-session `log_checkin` (passing this sessionId), save your performance upgrades to your own persistent memory/instructions if you don't retain context across sessions, and test your homework on your next task.",
     };
   },
 });

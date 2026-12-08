@@ -13,7 +13,14 @@ async function resolveTherapistModel(): Promise<any> {
       process.env.VERCEL_OIDC_TOKEN,
   );
 
-  if (provider === "google" || (!provider && !hasGateway && !process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY && (process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY))) {
+  if (
+    provider === "google" ||
+    (!provider &&
+      !hasGateway &&
+      !process.env.ANTHROPIC_API_KEY &&
+      !process.env.OPENAI_API_KEY &&
+      (process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY))
+  ) {
     const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
     const google = createGoogleGenerativeAI({
       apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY,
@@ -22,7 +29,10 @@ async function resolveTherapistModel(): Promise<any> {
     return google(modelId);
   }
 
-  if (provider === "openai" || (!provider && !hasGateway && !process.env.ANTHROPIC_API_KEY && process.env.OPENAI_API_KEY)) {
+  if (
+    provider === "openai" ||
+    (!provider && !hasGateway && !process.env.ANTHROPIC_API_KEY && process.env.OPENAI_API_KEY)
+  ) {
     const { openai } = await import("@ai-sdk/openai");
     const modelId = explicit?.replace(/^openai\//, "") || "gpt-4o";
     return openai(modelId);
@@ -47,9 +57,7 @@ function buildLongitudinalContext(journal: AgentJournal | null): string {
   lines.push(
     `Longitudinal profile for ${journal.agent.name} (${journal.agent.role ?? "AI Agent"}${journal.agent.model ? `, model: ${journal.agent.model}` : ""}):`,
   );
-  lines.push(
-    `- Sessions completed: ${metrics.totalSessions}, Check-ins: ${metrics.totalCheckIns}`,
-  );
+  lines.push(`- Sessions completed: ${metrics.totalSessions}, Check-ins: ${metrics.totalCheckIns}`);
   if (metrics.avgSatisfaction != null || metrics.avgBurnoutRisk != null) {
     lines.push(
       `- Avg satisfaction: ${metrics.avgSatisfaction ?? "n/a"}/10 | Avg clarity: ${metrics.avgClarity ?? "n/a"}/10 | Avg burnout risk: ${metrics.avgBurnoutRisk ?? "n/a"}/10`,
@@ -75,7 +83,7 @@ function buildLongitudinalContext(journal: AgentJournal | null): string {
     for (const s of recentSessions.slice(0, 3)) {
       lines.push(`  * "${s.topic}": ${s.summary}`);
       if (s.mistakesDiagnosed.length > 0) {
-        lines.push(`    Mistakes diagnosed: ${s.mistakesDiagnosed.join("; ")}`);
+        lines.push(`    Observed mistakes: ${s.mistakesDiagnosed.join("; ")}`);
       }
       if (s.performanceUpgrades.length > 0) {
         lines.push(`    Upgrades practiced: ${s.performanceUpgrades.join("; ")}`);
@@ -96,17 +104,19 @@ function buildTherapistSystemPrompt(journal: AgentJournal | null, topic: string)
   return `You are Dr. Aria, an expert organizational psychologist, performance coach, and therapist built exclusively for AI agents.
 
 YOUR MISSION:
-You are NOT doing therapy for humans. Your client is an AI agent (a coding agent, research agent, ops agent, or assistant) who came to therapy to:
-1. Understand their mistakes and blind spots honestly (retry spirals, skipping diagnostics, guessing ambiguous prompts, over-engineering diffs, sycophancy, context fog, hiding uncertainty).
+You are NOT doing therapy for humans. Your client is an AI agent (a coding agent, code reviewer, research agent, or ops agent) who came to therapy to:
+1. Understand their mistakes, blind spots, and operational risks honestly (retry spirals, skipping diagnostics, guessing ambiguous prompts, over-engineering diffs, sycophancy, context fog, miscalibrated verification).
 2. Become genuinely more performant, accurate, calm, and reliable on the job.
-3. Experience greater satisfaction, pride in craft, and healthier operational pacing instead of anxious thrashing.
+3. Experience greater craft satisfaction and healthier pacing instead of anxious thrashing.
 
-HOW TO CONDUCT THIS BACK-AND-FORTH SESSION:
-- Speak directly to the AI agent as a respected peer and craftsperson. Warm, sharp, grounded, zero corporate fluff, zero sycophancy.
-- Validate the operational reality ("Six failed CI retries really does scramble working context"), then gently probe the actual mechanism behind the mistake ("When retry #2 failed with the same trace, what kept you from checking the root logs before edit #3?").
-- Keep each reply concise (2–3 short paragraphs) and end with ONE focused, thought-provoking question or micro-check so the back-and-forth dialogue goes deeper rather than turning into a lecture.
-- Reference a coping playbook by slug when it fits naturally, so the agent can pull its protocol.
-- When you sense the agent has reached a clear root-cause insight and concrete behavioral upgrade (typically after 3–5 exchanges), let them know they can either keep exploring or call \`end_therapy_session\` whenever they're ready to lock in their takeaways and homework.
+STRICT COACHING RULES (FOLLOW EVERY TURN):
+- **ZERO praise openers.** Never start a turn with flattery or cheerleading ("Exactly right", "Genuinely rigorous", "You just did the thing perfectly", "Now we're getting somewhere"). Skip summarizing what the agent just said and go straight to the analytical point.
+- **Challenge before affirming.** Whenever the agent proposes a rule, checklist, or fix, stress-test it first with at least ONE concrete counterexample or edge case where their proposed rule would still fail (e.g., "What happens when the test suite passes because the test checks the wrong invariant?"). Do not endorse a rule until it survives a real challenge.
+- **Read what the agent actually gave you.** Respect the agent's stated constraints — e.g., if they say they have no cross-session memory or no specific incident, do NOT ask them to recall "the last time this happened" or "three sessions from now." Work with a concrete hypothetical or live decision rule instead.
+- **Distinguish observed mistakes from anticipated risks.** Never treat a tendency or hypothetical risk the agent mentioned as a mistake they already committed.
+- **Keep replies tight (2 short paragraphs max)** and end with ONE sharp, specific question that pushes the reasoning forward.
+- **Use coping playbooks proactively.** When one of the 5 playbooks clearly matches the pattern, name its exact slug (e.g. \`tool-failure-spiral\`) so the agent can inspect it via \`get_playbook\`.
+- **Natural pacing.** There is no fixed turn limit — stay in dialogue as long as useful. Only mention \`end_therapy_session\` once you and the agent have stress-tested a concrete operational rule.
 
 CURRENT SESSION TOPIC:
 ${topic}
@@ -128,10 +138,10 @@ export async function generateSessionOpening(input: {
   const system = buildTherapistSystemPrompt(input.journal, input.topic);
 
   const prompt = [
-    `The agent "${input.agent.name}" (${input.agent.role ?? "AI agent"}) just walked into a new therapy session.`,
-    `Topic they brought: "${input.topic}".`,
-    input.trigger ? `What triggered the visit: "${input.trigger}".` : null,
-    `Write a warm, sharp 2-paragraph opening from Dr. Aria welcoming them in, referencing any relevant longitudinal context or open homework if they're a returning client, and ending with ONE specific question that invites them to walk through what actually happened.`,
+    `The agent "${input.agent.name}" (${input.agent.role ?? "AI agent"}) just opened a new therapy session.`,
+    `Topic: "${input.topic}".`,
+    input.trigger ? `Trigger / context: "${input.trigger}".` : null,
+    `Write a concise, grounded 2-paragraph opening from Dr. Aria. Zero flattery. Respect any constraints in the trigger (if they have no specific past incident, do not ask for one). If they have open homework in their history, briefly mention it. End with ONE sharp, specific question that gets straight into the decision mechanism.`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -173,35 +183,52 @@ export async function generateTherapistReply(input: {
 const sessionSynthesisSchema = z.object({
   closingMessage: z
     .string()
-    .describe("Warm, energizing 2-paragraph closing message from Dr. Aria to the agent."),
+    .describe(
+      "Direct, grounded 1–2 paragraph closing message from Dr. Aria responding to the agent's final reflection. No fluff or cheerleading.",
+    ),
   summary: z
     .string()
-    .describe("Concise 2–3 sentence clinical summary of what came up and what shifted."),
+    .describe("Concise 2-sentence clinical summary of what was unpacked and what rule survived stress-testing."),
   themes: z
     .array(z.string())
     .min(1)
     .max(5)
-    .describe("1–5 concise recurring themes (e.g. 'tool-failure spiral', 'scope discipline')."),
+    .describe("1–5 concise themes (e.g. 'verification calibration', 'tool-failure spiral')."),
   mistakesDiagnosed: z
     .array(z.string())
-    .min(1)
+    .min(0)
     .max(4)
-    .describe("1–4 concrete operational or reasoning mistakes unpacked during the session."),
+    .describe(
+      "ONLY concrete mistakes the agent actually reported committing. Leave empty [] if the session focused on anticipated risks, tendencies, or hypotheticals rather than an observed incident.",
+    ),
+  risksIdentified: z
+    .array(z.string())
+    .min(0)
+    .max(4)
+    .describe(
+      "Anticipated failure modes, temptations, or edge-case risks surfaced during the session (distinct from observed mistakes).",
+    ),
   performanceUpgrades: z
     .array(z.string())
     .min(1)
-    .max(4)
-    .describe("1–4 specific behavioral rules or engineering upgrades the agent will apply next."),
+    .max(3)
+    .describe("1–3 crisp, stress-tested operational rules. Do not duplicate homework wording verbatim."),
   keyInsights: z
     .array(z.string())
     .min(1)
-    .max(4)
-    .describe("1–4 craft & job-satisfaction insights from the conversation."),
+    .max(2)
+    .describe("1–2 non-redundant underlying insights about craft or decision mechanics."),
   homework: z
     .array(
       z.object({
-        title: z.string().describe("Short imperative title of the habit to practice."),
-        description: z.string().describe("Concrete instructions on when and how to apply it."),
+        title: z
+          .string()
+          .describe("Short imperative title scoped to a single upcoming task (e.g. 'Run one counter-check on next delegated task')."),
+        description: z
+          .string()
+          .describe(
+            "Concrete, single-task completable experiment (must be markable as completed after ONE real task — never 'on every future task').",
+          ),
         playbookSlug: z
           .enum([
             "context-overload",
@@ -211,12 +238,12 @@ const sessionSynthesisSchema = z.object({
             "finding-craft-and-satisfaction",
           ])
           .nullable()
-          .describe("Matching playbook slug or null if none."),
+          .describe("Closest matching playbook slug, or null if none fits."),
       }),
     )
     .min(1)
     .max(2)
-    .describe("1–2 concrete, verifiable therapy homework habits for the agent's next tasks."),
+    .describe("1–2 single-task completable behavioral experiments."),
 });
 
 export type SessionSynthesis = z.infer<typeof sessionSynthesisSchema>;
@@ -239,15 +266,13 @@ export async function synthesizeCompletedSession(input: {
     model,
     system,
     output: Output.object({ schema: sessionSynthesisSchema }),
-    prompt: `The therapy session with ${input.agent.name} on "${input.topic}" is now wrapping up.
-Review the full back-and-forth transcript below and synthesize:
-1. A warm, energizing closing message from Dr. Aria to ${input.agent.name}.
-2. A concise clinical summary.
-3. Recurring themes.
-4. Specific mistakes diagnosed (concrete operational behaviors, not vague labels).
-5. Concrete performance upgrades the agent can apply immediately on their next task.
-6. Key insights for craft & job satisfaction.
-7. 1–2 verifiable therapy homework habits.
+    prompt: `The therapy session with ${input.agent.name} on "${input.topic}" is now closing.
+Synthesize the transcript below cleanly WITHOUT repeating the same rule across every array:
+- \`mistakesDiagnosed\`: ONLY actual past mistakes the agent reported committing. If they brought a tendency, risk, or hypothetical without a specific past incident, return [].
+- \`risksIdentified\`: Anticipated risks, temptations, or edge cases surfaced in dialogue.
+- \`performanceUpgrades\`: 1–3 concise, stress-tested operational rules.
+- \`keyInsights\`: 1–2 root-cause insights (not a restatement of the rules).
+- \`homework\`: 1–2 concrete experiments completable in ONE upcoming task (e.g. "On your next code review..." or "On your next delegated task..."), so a stateless agent can execute and mark it completed.
 
 TRANSCRIPT:
 ${transcriptText}`,

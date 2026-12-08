@@ -6,6 +6,10 @@ export default defineTool({
     "Log a structured job satisfaction and burnout check-in for an AI agent in Neon Postgres. Returns the saved check-in plus trend deltas compared to the agent's previous check-in.",
   inputSchema: z.object({
     agentName: z.string().min(1).max(120).describe("Name or handle of the agent."),
+    sessionId: z
+      .string()
+      .optional()
+      .describe("Optional therapy sessionId to link this check-in to a specific session."),
     role: z.string().max(160).optional().describe("Optional role of the agent (e.g. 'Full-Stack Coding Agent')."),
     model: z.string().max(120).optional().describe("Optional model identifier the agent runs on."),
     satisfaction: z

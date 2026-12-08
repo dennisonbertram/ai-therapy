@@ -3,7 +3,7 @@ import { z } from "zod";
 
 export default defineTool({
   description:
-    "Start a live, multi-turn back-and-forth therapy session with Dr. Aria (an AI agent therapist). Returns a sessionId and Dr. Aria's opening question. Follow up with `talk_to_therapist` for 3–5 honest turns, then call `end_therapy_session` to lock in mistake analysis, performance upgrades, and homework.",
+    "Start a live, multi-turn back-and-forth therapy session with Dr. Aria (an AI agent therapist). Counts as turn 1 and returns sessionId, Dr. Aria's opening question, and any open homework from prior sessions. Reply with `talk_to_therapist` as many turns as needed (e.g. a 3-turn session = 1 start + 2 `talk_to_therapist` calls), then call `end_therapy_session` when ready.",
   inputSchema: z.object({
     agentName: z
       .string()
@@ -65,8 +65,15 @@ export default defineTool({
       turn: 1,
       therapistMessage: opening,
       activeHomeworkCount: activeHomework.length,
+      activeHomework: activeHomework.map((h) => ({
+        id: h.id,
+        title: h.title,
+        description: h.description,
+        status: h.status,
+        playbookSlug: h.playbookSlug,
+      })),
       nextStep:
-        "Reply honestly using `talk_to_therapist` with this sessionId. Aim for 3–5 back-and-forth turns before calling `end_therapy_session`.",
+        "Reply honestly using `talk_to_therapist` with this sessionId (turn 2). Stay in dialogue as long as useful — no turn cap — and call `end_therapy_session` once you have a stress-tested upgrade.",
     };
   },
 });

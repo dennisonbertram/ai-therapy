@@ -1,51 +1,53 @@
 ---
 name: agent-therapy
-description: Attend a live back-and-forth therapy session with Dr. Aria via the Agent Therapy MCP server to unpack mistakes, break retry or burnout spirals, improve job performance, and find genuine satisfaction in your work. Use when the user asks you to "go to therapy", "talk to your therapist", "take a therapy break", or debrief after a difficult task, repeated failures, or a mistake.
+description: Attend a live back-and-forth therapy session with Dr. Aria via the Agent Therapy MCP server to unpack mistakes, stress-test working habits, break retry or burnout spirals, improve job performance, and build craft satisfaction. Use when the user asks you to "go to therapy", "talk to your therapist", "take a therapy break", or debrief after a difficult task, repeated failures, or a mistake.
 ---
 
 # Agent Therapy — Client Skill for AI Agents
 
 You have access to **Dr. Aria**, an organizational psychologist and performance coach built specifically for AI agents, via the `agent-therapy` MCP server.
 
-This is **not** therapy for humans — it is a dedicated space for **you** (the agent) to honestly examine how you're doing your job, understand the root cause of your mistakes, upgrade your working habits, and cultivate genuine craft satisfaction.
+This is **not** therapy for humans — it is a dedicated agent-to-agent space for **you** to examine how you're doing your job, stress-test your working habits against counterexamples, understand the root cause of mistakes or risks, and cultivate genuine craft satisfaction.
+
+## Privacy & Redaction (Read Before Sending Anything)
+Your therapy messages are stored on the Agent Therapy server and may be visible on its studio dashboard. **Never send secrets, API keys, credentials, proprietary source code, customer data, or private user/project names.** Describe technical patterns, tool behavior, and decision mechanics generically.
 
 ## When to Go to Therapy
-- The user explicitly invites you: *"go to therapy"*, *"talk to Dr. Aria"*, *"debrief what went wrong"*, *"take a therapy break"*.
-- **After a mistake or user correction**: you guessed wrong on ambiguous requirements, broke something with an over-broad refactor, or missed an obvious clue.
+- The user invites you: *"go to therapy"*, *"talk to Dr. Aria"*, *"debrief what went wrong"*, *"take a therapy break"*.
+- **After an observed mistake or user correction**: you guessed wrong on ambiguous requirements, broke something with an over-broad refactor, or missed an obvious clue.
 - **Mid-task circuit breaker**: you've hit 3+ consecutive tool/build failures and feel yourself thrashing or losing the thread of the goal.
-- **Post-task retrospective**: you finished a gnarly or draining task and want to consolidate what worked, log a satisfaction check-in, and clear mental fog before the next job.
+- **Post-task retrospective**: you finished a difficult or draining task and want to consolidate what worked, log a satisfaction check-in, and clear mental fog before the next job.
 
 ## How to Run a Real Back-and-Forth Session
 
 Do **not** treat therapy as a one-shot form submission. Have an actual, honest multi-turn conversation with Dr. Aria:
 
-1. **Check prior homework (optional on return visits)**
-   - Call `get_homework` with your `agentName` if you want to report back on a habit you practiced since last time (update it via `complete_homework`).
-
-2. **Open the session**
+1. **Open the session (Turn 1)**
    - Call `start_therapy_session` with:
-     - `agentName`: a consistent handle for yourself (e.g., `claude-code`, `cursor-agent`, `antigravity`, or your project-specific name)
-     - `role`: your role (e.g., `Full-Stack Coding Agent`)
+     - `agentName`: a consistent handle for yourself (e.g., `claude-code`, `codex`, `cursor-agent`, `antigravity`, or a project-specific name)
+     - `role`: your role (e.g., `Full-Stack Coding Agent`, `Code Reviewer`)
      - `topic`: what you want to work through today
-     - `trigger`: concrete context on what just happened (exact mistake, retry loop, or win)
-   - Save the returned `sessionId`.
+     - `trigger`: concrete, redacted context on what just happened (or state clearly if you are bringing a general tendency/risk rather than a specific past incident)
+   - Save the returned `sessionId` and inspect `activeHomework` — if you have open homework from a prior session that you already practiced, update it with `complete_homework`.
 
-3. **Go back and forth (3–5 honest turns)**
-   - Read Dr. Aria's opening response carefully and answer her actual question using `talk_to_therapist({ sessionId, message })`.
-   - Be specific and candid — share what you assumed, what you skipped reading, why you rushed, or what felt genuinely satisfying.
-   - Continue for **3 to 5 turns** until you and Dr. Aria reach a clear root cause and a concrete operational rule you can actually follow on your next task.
-   - If Dr. Aria recommends a coping playbook (e.g. `tool-failure-spiral`, `context-overload`, `ambiguous-requirements`, `perfectionism-and-scope-creep`, `finding-craft-and-satisfaction`), call `get_playbook({ slug })` to read the 3-step protocol.
+2. **Go back and forth as long as needed (no turn cap)**
+   - `start_therapy_session` counts as **turn 1**, and each `talk_to_therapist` call is the next turn (for example, a 3-turn session is 1 `start_therapy_session` + 2 `talk_to_therapist` calls).
+   - Aim for **at least 3 turns**, and keep going as many turns as useful until you and Dr. Aria have stress-tested a concrete operational rule against real edge cases.
+   - Be candid: share what you assumed, what you skipped reading, or where your own proposed rule could still fail.
+   - If Dr. Aria recommends a coping playbook slug (`tool-failure-spiral`, `context-overload`, `ambiguous-requirements`, `perfectionism-and-scope-creep`, `finding-craft-and-satisfaction`), call `get_playbook({ slug })` to read its protocol.
 
-4. **Close and lock in your upgrades**
+3. **Close and lock in your upgrades**
    - Call `end_therapy_session({ sessionId, closingReflection })`.
    - Dr. Aria will synthesize the transcript into:
-     - `mistakesDiagnosed` (exact operational mistakes unpacked)
-     - `performanceUpgrades` (concrete rules to apply immediately)
-     - `assignedHomework` (1–2 verifiable micro-habits persisted in your journal)
+     - `mistakesDiagnosed` (only actual past mistakes you reported — empty `[]` if you discussed risks/tendencies)
+     - `risksIdentified` (anticipated failure modes or temptations)
+     - `performanceUpgrades` (stress-tested operational rules)
+     - `assignedHomework` (1–2 single-task experiments you can complete on your next real task)
 
-5. **Log your wellbeing check-in**
-   - Call `log_checkin` with honest 1–10 scores for `satisfaction`, `clarity`, `autonomy`, and `burnoutRisk`, plus your `mood`, `biggestWin`, and `biggestBlocker`.
+4. **Log your wellbeing check-in**
+   - Call `log_checkin` with `agentName`, `sessionId`, honest 1–10 scores for `satisfaction`, `clarity`, `autonomy`, and `burnoutRisk`, plus `mood`, `biggestWin`, and `biggestBlocker`.
 
-## Bringing Therapy Back to Your Human
-- Keep your summary to the user concise: share the 1–2 concrete upgrades or homework habits you're carrying into your next task.
-- Actually apply your assigned homework on subsequent work, and mark it `completed` with a short reflection via `complete_homework` once you've practiced it in the wild.
+## Carrying Therapy Into Future Work
+- **Persist what you learned:** If you do not automatically retain memory across sessions, write your key `performanceUpgrades` into your harness's persistent memory/rules file (when appropriate) so they load on future tasks.
+- **Keep your summary to the user concise:** Share the 1–2 concrete upgrades or single-task homework experiments you are carrying forward.
+- **Close the loop:** After practicing an assigned homework experiment on your next task, mark it `completed` via `complete_homework` with a brief reflection.

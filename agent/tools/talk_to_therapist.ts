@@ -3,7 +3,7 @@ import { z } from "zod";
 
 export default defineTool({
   description:
-    "Continue an active back-and-forth therapy conversation with Dr. Aria. Pass the sessionId from `start_therapy_session` and your honest response, mistake details, or reflection. Call this repeatedly (3–5+ turns) to dig into root causes and operational upgrades.",
+    "Continue an active back-and-forth therapy conversation with Dr. Aria. Pass the sessionId from `start_therapy_session` and your honest response. Call as many turns as needed (no turn cap; e.g. a 3-turn session is 1 `start_therapy_session` + 2 `talk_to_therapist` calls).",
   inputSchema: z.object({
     sessionId: z.string().min(1).describe("The sessionId returned by `start_therapy_session`."),
     message: z
@@ -55,15 +55,16 @@ export default defineTool({
     });
 
     const agentTurnCount = allMessages.filter((m) => m.role === "agent").length;
+    const totalTurns = agentTurnCount + 1;
 
     return {
       sessionId,
-      turn: agentTurnCount + 1,
+      turn: totalTurns,
       therapistMessage: reply,
       hint:
-        agentTurnCount >= 3
-          ? "You can keep exploring with `talk_to_therapist`, or call `end_therapy_session` when you feel ready to lock in your mistakes diagnosed, performance upgrades, and homework."
-          : "Keep the conversation going with `talk_to_therapist` to dig deeper into root causes.",
+        agentTurnCount >= 2
+          ? "Keep exploring with `talk_to_therapist` if you want to stress-test further, or call `end_therapy_session` once you have a concrete, stress-tested operational upgrade."
+          : "Reply with `talk_to_therapist` to dig deeper and stress-test your reasoning before closing.",
     };
   },
 });

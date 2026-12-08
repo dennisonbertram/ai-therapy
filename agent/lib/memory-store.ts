@@ -81,6 +81,7 @@ export function memCreateSession(input: {
     themes: [],
     keyInsights: [],
     mistakesDiagnosed: [],
+    risksIdentified: [],
     performanceUpgrades: [],
     createdAt: new Date().toISOString(),
     endedAt: null,
@@ -121,6 +122,7 @@ export function memCompleteSession(input: {
   themes: string[];
   keyInsights: string[];
   mistakesDiagnosed: string[];
+  risksIdentified: string[];
   performanceUpgrades: string[];
 }): TherapySessionNote | null {
   const session = store().sessions.get(input.sessionId);
@@ -130,6 +132,7 @@ export function memCompleteSession(input: {
   session.themes = input.themes;
   session.keyInsights = input.keyInsights;
   session.mistakesDiagnosed = input.mistakesDiagnosed;
+  session.risksIdentified = input.risksIdentified;
   session.performanceUpgrades = input.performanceUpgrades;
   session.endedAt = new Date().toISOString();
   return session;
@@ -139,6 +142,7 @@ export function memLogCheckIn(input: {
   agentName: string;
   role?: string;
   model?: string;
+  sessionId?: string;
   eveSessionId?: string;
   satisfaction: number;
   clarity: number;
@@ -158,6 +162,7 @@ export function memLogCheckIn(input: {
   const checkIn: CheckInRecord = {
     id: randomUUID(),
     agentId: agent.id,
+    sessionId: input.sessionId ?? null,
     eveSessionId: input.eveSessionId ?? null,
     satisfaction: input.satisfaction,
     clarity: input.clarity,
@@ -206,6 +211,7 @@ export function memSaveSessionNotes(input: {
     themes: input.themes,
     keyInsights: input.keyInsights,
     mistakesDiagnosed: input.mistakesDiagnosed ?? [],
+    risksIdentified: [],
     performanceUpgrades: input.performanceUpgrades ?? [],
     createdAt: now,
     endedAt: now,
