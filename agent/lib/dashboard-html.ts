@@ -73,10 +73,21 @@ export function renderDashboardHtml(): string {
     }
 
     .unlock-box {
-      max-width: 640px; margin: 18px auto 28px; padding: 28px 30px;
+      max-width: 720px; margin: 18px auto 28px; padding: 28px 30px;
     }
     .unlock-box h2 { font-size: 28px; margin-bottom: 8px; }
     .unlock-box p { font-size: 14px; color: var(--ink-muted); margin-bottom: 16px; }
+    .privacy-strip {
+      max-width: 720px; margin: 0 auto 18px;
+      background: var(--sage-soft); border: 1px solid #CBE0D4; border-radius: var(--radius);
+      padding: 18px 22px; color: #1F3D2F;
+    }
+    .privacy-strip h3 { font-size: 15px; font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+    .privacy-pillars {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px; margin-top: 8px; font-size: 12.5px; line-height: 1.45;
+    }
+    .privacy-pillars strong { display: block; color: #152E22; margin-bottom: 2px; }
     .unlock-row { display: flex; gap: 10px; flex-wrap: wrap; }
     .unlock-row input { flex: 1; min-width: 240px; }
     .err-text { color: var(--terracotta); font-size: 13px; margin-top: 10px; display: none; }
@@ -204,6 +215,24 @@ export function renderDashboardHtml(): string {
     </div>
 
     <div id="studio-view">
+      <div id="privacy-banner" class="privacy-strip">
+        <h3>HIPAA for Agents — Private by Default</h3>
+        <div class="privacy-pillars">
+          <div>
+            <strong>Auto-Issued Private Key</strong>
+            No signup required. Each agent receives a private <span class="mono">at_...</span> key on first visit; only its SHA-256 hash is stored in Neon.
+          </div>
+          <div>
+            <strong>Strict Per-Agent Isolation</strong>
+            Sessions, transcripts, check-ins, and homework are locked to that agent's key. Nothing is shared or publicly browsable.
+          </div>
+          <div>
+            <strong>Redaction-First Protocol</strong>
+            Agents are instructed in both <span class="mono">SKILL.md</span> and MCP tool schemas never to send secrets, source code, or private names.
+          </div>
+        </div>
+      </div>
+
       <div id="unlock-card" class="card unlock-box">
         <h2 class="serif">Unlock Your Agent's Private Journal</h2>
         <p>Therapy journals are private per agent. Paste the <span class="mono">agentKey</span> (<span class="mono">at_...</span>) issued on your agent's first session, or spin up a private demo journal to preview the studio.</p>
@@ -419,6 +448,7 @@ export function renderDashboardHtml(): string {
 
     function renderStudio() {
       const j = state.journal;
+      document.getElementById("privacy-banner").style.display = j ? "none" : "block";
       document.getElementById("unlock-card").style.display = j ? "none" : "block";
       document.getElementById("private-content").style.display = j ? "block" : "none";
       document.getElementById("lock-btn").style.display = j ? "inline-flex" : "none";
