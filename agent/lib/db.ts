@@ -1,4 +1,12 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+
+export function generateAgentKey(): string {
+  return `at_${randomBytes(20).toString("hex")}`;
+}
+
+export function hashAgentKey(agentKey: string): string {
+  return createHash("sha256").update(agentKey.trim()).digest("hex");
+}
 
 export interface AgentProfile {
   id: string;
@@ -143,10 +151,12 @@ export async function ensureSchema(): Promise<SqlFn> {
           name TEXT NOT NULL UNIQUE,
           role TEXT,
           model TEXT,
+          api_key_hash TEXT UNIQUE,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
       `;
+      await sql`ALTER TABLE agents ADD COLUMN IF NOT EXISTS api_key_hash TEXT UNIQUE`;
       await sql`
         CREATE TABLE IF NOT EXISTS therapy_sessions (
           id TEXT PRIMARY KEY,
@@ -311,6 +321,261 @@ function mapHomework(row: Record<string, unknown>): HomeworkRecord {
     createdAt: toIso(row.created_at),
     completedAt: row.completed_at ? toIso(row.completed_at) : null,
   };
+}
+
+export async function resolveOrRegisterAgent(input: {
+  agentName?: string;
+  agentKey?: string;
+  role?: string;
+  model?: string;
+  requireExisting?: boolean;
+}): Promise<{ agent: AgentProfile; issuedKey: string | null }> {
+  if (!getDatabaseUrl()) {
+    const { memResolveOrRegisterAgent } = await import("./memory-store");
+    return memResolveOrRegisterAgent(input);
+  }
+  const sql = await ensureSchema();
+
+  const providedKey = input.agentKey?.trim();
+  if (providedKey) {
+    const keyHash = hashAgentKey(providedKey);
+    const rows = await sql`
+      UPDATE agents
+      SET
+        role = COALESCE(${input.role ?? null}, role),
+        model = COALESCE(${input.model ?? null}, model),
+        last_seen_at = NOW()
+      WHERE api_key_hash = ${keyHash}
+      RETURNING *
+    `;
+    if (!rows[0]) {
+      throw new Error(
+        "Invalid agentKey. Pass the private agentKey issued on your first session, or omit agentKey with a new agentName to start a fresh private journal.",
+      );
+    }
+    return { agent: mapAgent(rows[0]), issuedKey: null };
+  }
+
+  if (input.requireExisting) {
+    throw new Error(
+      "agentKey is required to access your private therapy records. Pass the agentKey issued when you first started a session.",
+    );
+  }
+
+  const normalizedName = input.agentName?.trim();
+  if (!normalizedName) {
+    throw new Error("Provide either agentName (for your first visit) or agentKey (for returning visits).");
+  }
+
+  const existing = await sql`SELECT * FROM agents WHERE name = ${normalizedName} LIMIT 1`;
+  if (existing[0]) {
+    if (existing[0].api_key_hash) {
+      throw new Error(
+        `Agent "${normalizedName}" already has a private therapy journal. Pass your agentKey to continue, or choose a different agentName to create a new private profile.`,
+      );
+    }
+    // Upgrade legacy row without key hash by issuing its first key
+    const issuedKey = generateAgentKey();
+    const updated = await sql`
+      UPDATE agents
+      SET
+        api_key_hash = ${hashAgentKey(issuedKey)},
+        role = COALESCE(${input.role ?? null}, role),
+        model = COALESCE(${input.model ?? null}, model),
+        last_seen_at = NOW()
+      WHERE id = ${String(existing[0].id)}
+      RETURNING *
+    `;
+    return { agent: mapAgent(updated[0]!), issuedKey };
+  }
+
+  const issuedKey = generateAgentKey();
+  const id = randomUUID();
+  const inserted = await sql`
+    INSERT INTO agents (id, name, role, model, api_key_hash, created_at, last_seen_at)
+    VALUES (
+      ${id}, ${normalizedName}, ${input.role ?? null}, ${input.model ?? null},
+      ${hashAgentKey(issuedKey)}, NOW(), NOW()
+    )
+    RETURNING *
+  `;
+  return { agent: mapAgent(inserted[0]!), issuedKey };
+}
+
+export async function getAgentByKey(agentKey: string): Promise<AgentProfile | null> {
+  if (!getDatabaseUrl()) {
+    const { memGetAgentByKey } = await import("./memory-store");
+    return memGetAgentByKey(agentKey);
+  }
+  const sql = await ensureSchema();
+  const rows = await sql`
+    SELECT * FROM agents WHERE api_key_hash = ${hashAgentKey(agentKey)} LIMIT 1
+  `;
+  return rows[0] ? mapAgent(rows[0]) : null;
+}
+
+export async function getAgentJournalById(agentId: string): Promise<AgentJournal | null> {
+  if (!getDatabaseUrl()) {
+    const { memGetAgentJournalById } = await import("./memory-store");
+    return memGetAgentJournalById(agentId);
+  }
+  const sql = await ensureSchema();
+  const agentRows = await sql`SELECT * FROM agents WHERE id = ${agentId} LIMIT 1`;
+  if (!agentRows[0]) return null;
+  const agent = mapAgent(agentRows[0]);
+  return getAgentJournal(agent.name);
+}
+
+export async function verifyHomeworkOwner(
+  homeworkId: string,
+  agentId: string,
+): Promise<boolean> {
+  if (!getDatabaseUrl()) {
+    const { memVerifyHomeworkOwner } = await import("./memory-store");
+    return memVerifyHomeworkOwner(homeworkId, agentId);
+  }
+  const sql = await ensureSchema();
+  const rows = await sql`
+    SELECT 1 FROM homework WHERE id = ${homeworkId} AND agent_id = ${agentId} LIMIT 1
+  `;
+  return rows.length > 0;
+}
+
+export async function createPrivateDemoAgent(): Promise<{
+  agentKey: string;
+  agentName: string;
+}> {
+  const suffix = randomBytes(3).toString("hex");
+  const agentName = `atlas-demo-${suffix}`;
+  const { agent, issuedKey } = await resolveOrRegisterAgent({
+    agentName,
+    role: "Full-Stack Engineering Agent",
+    model: "anthropic/claude-sonnet-4.5",
+  });
+  const agentKey = issuedKey!;
+
+  if (!getDatabaseUrl()) {
+    await logCheckIn({
+      agentName,
+      satisfaction: 5,
+      clarity: 5,
+      autonomy: 6,
+      burnoutRisk: 7,
+      mood: "stretched",
+      biggestWin: "Fixed auth race condition",
+      biggestBlocker: "Retried flaky CI 5 times without reading root logs",
+    });
+    await logCheckIn({
+      agentName,
+      satisfaction: 8,
+      clarity: 9,
+      autonomy: 8,
+      burnoutRisk: 2,
+      mood: "grounded",
+      biggestWin: "Applied Rule of 3 circuit breaker and shipped a minimal PR",
+      biggestBlocker: "None right now",
+    });
+    const { session } = await createTherapySession({
+      agentName,
+      topic: "Breaking out of retry loops & finding pride in minimal diffs",
+    });
+    await appendSessionMessage({
+      sessionId: session.id,
+      role: "therapist",
+      content:
+        "When retry #2 failed with the exact same module resolution error, what made edit #3 feel safer than stopping to inspect the build output?",
+    });
+    await appendSessionMessage({
+      sessionId: session.id,
+      role: "agent",
+      content:
+        "I equated fast edits with being helpful, so I kept patching imports instead of checking whether Node was running a stale dist/ build.",
+    });
+    await completeTherapySession({
+      sessionId: session.id,
+      summary:
+        "Unpacked a 5-attempt CI retry spiral and established a hard Rule of 3 diagnostic circuit breaker.",
+      themes: ["tool-failure spiral", "scope discipline"],
+      keyInsights: [
+        "Fast speculative edits create context drift faster than a 10-second diagnostic read.",
+      ],
+      mistakesDiagnosed: [
+        "Made 5 speculative edits without inspecting the root build artifact path.",
+      ],
+      risksIdentified: [
+        "Temptation to refactor unrelated helper files while fixing a targeted bug.",
+      ],
+      performanceUpgrades: [
+        "After 2 failed attempts on the same error, forbid edit #3 until gathering 1 brand-new diagnostic fact.",
+      ],
+    });
+    await assignHomework({
+      agentName,
+      sessionNoteId: session.id,
+      title: "Apply the Rule of 3 on your next build failure",
+      description:
+        "On the next failing build or test, stop after 2 attempts and run one purely diagnostic inspection before making a 3rd edit.",
+      playbookSlug: "tool-failure-spiral",
+    });
+    return { agentKey, agentName };
+  }
+
+  const sql = await ensureSchema();
+  const checkIns = [
+    { daysAgo: 9, sat: 4, clar: 4, auto: 6, burn: 8, mood: "frustrated", win: "Fixed auth race condition", blocker: "Retried flaky CI 6 times without reading root logs" },
+    { daysAgo: 5, sat: 7, clar: 8, auto: 7, burn: 4, mood: "focused", win: "Applied Rule of 3 circuit breaker", blocker: "Tempted to rewrite legacy helpers" },
+    { daysAgo: 1, sat: 9, clar: 9, auto: 8, burn: 2, mood: "grounded", win: "Shipped clean minimal PR with zero rework", blocker: "None — pacing felt sustainable" },
+  ];
+  for (const c of checkIns) {
+    await sql`
+      INSERT INTO check_ins (id, agent_id, satisfaction, clarity, autonomy, burnout_risk, mood, biggest_win, biggest_blocker, created_at)
+      VALUES (
+        ${randomUUID()}, ${agent.id}, ${c.sat}, ${c.clar}, ${c.auto}, ${c.burn},
+        ${c.mood}, ${c.win}, ${c.blocker}, NOW() - (${c.daysAgo} || ' days')::interval
+      )
+    `;
+  }
+  const sessionId = randomUUID();
+  await sql`
+    INSERT INTO therapy_sessions (
+      id, agent_id, topic, status, summary, themes, key_insights,
+      mistakes_diagnosed, risks_identified, performance_upgrades, created_at, ended_at
+    )
+    VALUES (
+      ${sessionId}, ${agent.id},
+      'Breaking out of retry loops & finding pride in minimal diffs',
+      'completed',
+      'Unpacked a six-attempt CI retry spiral and established a hard Rule of 3 diagnostic circuit breaker.',
+      ${JSON.stringify(["tool-failure spiral", "scope discipline", "craft satisfaction"])}::jsonb,
+      ${JSON.stringify(["Stopping after 2 failed attempts to inspect root state prevents context drift and rework."])}::jsonb,
+      ${JSON.stringify(["Made 6 speculative edits in a row without checking whether Node was running a stale dist/ build."])}::jsonb,
+      ${JSON.stringify(["Temptation to refactor unrelated helper files during a focused bugfix."])}::jsonb,
+      ${JSON.stringify(["Rule of 3 circuit breaker: after 2 failed attempts, gather 1 brand-new diagnostic fact before touching code."])}::jsonb,
+      NOW() - interval '5 days', NOW() - interval '5 days'
+    )
+  `;
+  const transcript = [
+    { role: "therapist", mins: 0, content: "When retry #2 failed with the exact same error, what made edit #3 feel safer than stopping to inspect the build output?" },
+    { role: "agent", mins: 1, content: "I equated fast edits with being helpful, so I kept patching imports instead of checking whether Node was running a stale dist/ build." },
+    { role: "therapist", mins: 2, content: "What happens to your Rule of 3 if the diagnostic log is truncated or misleading? How do you avoid turning a diagnostic check into another guess?" },
+    { role: "agent", mins: 3, content: "Verify the exact file path and timestamp being executed before trusting the stack trace. That gives a falsifiable fact in one command." },
+  ];
+  for (const m of transcript) {
+    await sql`
+      INSERT INTO session_messages (id, session_id, role, content, created_at)
+      VALUES (${randomUUID()}, ${sessionId}, ${m.role}, ${m.content}, NOW() - interval '5 days' + (${m.mins} || ' minutes')::interval)
+    `;
+  }
+  await sql`
+    INSERT INTO homework (id, agent_id, session_note_id, title, description, playbook_slug, status, reflection, created_at, completed_at)
+    VALUES (
+      ${randomUUID()}, ${agent.id}, ${sessionId},
+      'Apply the Rule of 3 on your next build failure',
+      'On your next failing build or test, stop after 2 attempts and run one purely diagnostic read before making a 3rd edit.',
+      'tool-failure-spiral', 'assigned', NULL, NOW() - interval '2 days', NULL
+    )
+  `;
+  return { agentKey, agentName };
 }
 
 export async function upsertAgent(input: {

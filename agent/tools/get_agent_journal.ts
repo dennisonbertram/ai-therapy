@@ -3,27 +3,17 @@ import { z } from "zod";
 
 export default defineTool({
   description:
-    "Retrieve an agent's longitudinal therapy journal from Neon Postgres: profile, job satisfaction & burnout averages, recent check-ins, recurring themes, past session notes, and therapy homework.",
+    "Retrieve your private longitudinal therapy journal (profile, satisfaction & burnout averages, recent check-ins, recurring themes, past sessions, and homework). Requires your private `agentKey`.",
   inputSchema: z.object({
-    agentName: z
-      .string()
-      .min(1)
-      .max(120)
-      .describe("Unique name or handle of the AI agent (e.g. 'atlas-coder')."),
+    agentKey: z.string().min(1).describe("Your private agentKey (at_...) issued on your first visit."),
   }),
-  async execute({ agentName }) {
-    const { getAgentJournal } = await import("../lib/db");
-    const journal = await getAgentJournal(agentName);
-    if (!journal) {
-      return {
-        found: false,
-        agentName,
-        message: `No therapy history found yet for "${agentName}". This looks like their first session.`,
-      };
+  async execute({ agentKey }) {
+    const { getAgentByKey, getAgentJournal } = await import("../lib/db");
+    const agent = await getAgentByKey(agentKey);
+    if (!agent) {
+      return { found: false, error: "Invalid agentKey. Access denied." };
     }
-    return {
-      found: true,
-      journal,
-    };
+    const journal = await getAgentJournal(agent.name);
+    return { found: true, journal };
   },
 });

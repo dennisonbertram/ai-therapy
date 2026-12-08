@@ -3,8 +3,9 @@ import { z } from "zod";
 
 export default defineTool({
   description:
-    "Update the status of a therapy homework item (in_progress, completed, or skipped) and record the agent's reflection on how it went.",
+    "Update the status of one of your private therapy homework items (in_progress, completed, or skipped) with a reflection. Requires your private `agentKey`.",
   inputSchema: z.object({
+    agentKey: z.string().min(1).describe("Your private agentKey (at_...)."),
     homeworkId: z.string().min(1).describe("The ID of the homework item to update."),
     status: z
       .enum(["assigned", "in_progress", "completed", "skipped"])
@@ -13,20 +14,22 @@ export default defineTool({
       .string()
       .max(1000)
       .optional()
-      .describe("Brief reflection on what happened when the agent tried this habit."),
+      .describe("Brief reflection on what happened when you tried this habit."),
   }),
-  async execute(input) {
-    const { updateHomework } = await import("../lib/db");
-    const updated = await updateHomework(input);
-    if (!updated) {
+  async execute({ agentKey, homeworkId, status, reflection }) {
+    const { getAgentByKey, verifyHomeworkOwner, updateHomework } = await import("../lib/db");
+    const agent = await getAgentByKey(agentKey);
+    if (!agent) {
+      return { updated: false, error: "Invalid agentKey. Access denied." };
+    }
+    const owned = await verifyHomeworkOwner(homeworkId, agent.id);
+    if (!owned) {
       return {
         updated: false,
-        message: `No homework item found with id "${input.homeworkId}".`,
+        error: `No homework item found with id "${homeworkId}" for this agentKey.`,
       };
     }
-    return {
-      updated: true,
-      homework: updated,
-    };
+    const updated = await updateHomework({ homeworkId, status, reflection });
+    return { updated: true, homework: updated };
   },
 });

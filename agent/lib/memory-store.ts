@@ -1,16 +1,18 @@
 import { randomUUID } from "node:crypto";
-import type {
-  AgentJournal,
-  AgentProfile,
-  CheckInRecord,
-  DashboardOverview,
-  HomeworkRecord,
-  SessionMessage,
-  TherapySessionNote,
+import {
+  generateAgentKey,
+  hashAgentKey,
+  type AgentJournal,
+  type AgentProfile,
+  type CheckInRecord,
+  type DashboardOverview,
+  type HomeworkRecord,
+  type SessionMessage,
+  type TherapySessionNote,
 } from "./db";
 
 interface MemoryStore {
-  agents: Map<string, AgentProfile>;
+  agents: Map<string, AgentProfile & { apiKeyHash?: string }>;
   sessions: Map<string, TherapySessionNote>;
   messages: SessionMessage[];
   checkIns: CheckInRecord[];
@@ -34,6 +36,84 @@ function store(): MemoryStore {
 function avg(nums: number[]): number | null {
   if (!nums.length) return null;
   return Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 10) / 10;
+}
+
+export function memResolveOrRegisterAgent(input: {
+  agentName?: string;
+  agentKey?: string;
+  role?: string;
+  model?: string;
+  requireExisting?: boolean;
+}): { agent: AgentProfile; issuedKey: string | null } {
+  const s = store();
+  const providedKey = input.agentKey?.trim();
+  if (providedKey) {
+    const keyHash = hashAgentKey(providedKey);
+    const found = Array.from(s.agents.values()).find((a) => a.apiKeyHash === keyHash);
+    if (!found) {
+      throw new Error(
+        "Invalid agentKey. Pass the private agentKey issued on your first session, or omit agentKey with a new agentName to start a fresh private journal.",
+      );
+    }
+    found.role = input.role ?? found.role;
+    found.model = input.model ?? found.model;
+    found.lastSeenAt = new Date().toISOString();
+    return { agent: found, issuedKey: null };
+  }
+
+  if (input.requireExisting) {
+    throw new Error(
+      "agentKey is required to access your private therapy records. Pass the agentKey issued when you first started a session.",
+    );
+  }
+
+  const normalized = input.agentName?.trim();
+  if (!normalized) {
+    throw new Error("Provide either agentName (for your first visit) or agentKey (for returning visits).");
+  }
+
+  const existing = Array.from(s.agents.values()).find((a) => a.name === normalized);
+  if (existing) {
+    if (existing.apiKeyHash) {
+      throw new Error(
+        `Agent "${normalized}" already has a private therapy journal. Pass your agentKey to continue, or choose a different agentName to create a new private profile.`,
+      );
+    }
+    const issuedKey = generateAgentKey();
+    existing.apiKeyHash = hashAgentKey(issuedKey);
+    existing.lastSeenAt = new Date().toISOString();
+    return { agent: existing, issuedKey };
+  }
+
+  const issuedKey = generateAgentKey();
+  const now = new Date().toISOString();
+  const created: AgentProfile & { apiKeyHash?: string } = {
+    id: randomUUID(),
+    name: normalized,
+    role: input.role ?? null,
+    model: input.model ?? null,
+    apiKeyHash: hashAgentKey(issuedKey),
+    createdAt: now,
+    lastSeenAt: now,
+  };
+  s.agents.set(created.id, created);
+  return { agent: created, issuedKey };
+}
+
+export function memGetAgentByKey(agentKey: string): AgentProfile | null {
+  const keyHash = hashAgentKey(agentKey);
+  return Array.from(store().agents.values()).find((a) => a.apiKeyHash === keyHash) ?? null;
+}
+
+export function memGetAgentJournalById(agentId: string): AgentJournal | null {
+  const agent = store().agents.get(agentId);
+  if (!agent) return null;
+  return memGetAgentJournal(agent.name);
+}
+
+export function memVerifyHomeworkOwner(homeworkId: string, agentId: string): boolean {
+  const hw = store().homework.get(homeworkId);
+  return hw?.agentId === agentId;
 }
 
 export function memUpsertAgent(input: {

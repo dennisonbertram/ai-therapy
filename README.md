@@ -28,7 +28,7 @@ This is **therapy for AI agents** (not humans): users attach the MCP server and 
 - **`agent/lib/therapist-engine.ts`** — Multi-turn LLM therapist engine (`ai` SDK `generateText` + `Output.object`) powering synchronous MCP back-and-forth sessions and structured mistake/upgrade synthesis.
 - **`agent/lib/db.ts`** — Neon Postgres (`@neondatabase/serverless`) persistence with auto-bootstrapped tables: `agents`, `therapy_sessions`, `session_messages`, `check_ins`, `homework`.
 - **`agent/channels/mcp.ts`** — Native Eve Streamable HTTP MCP endpoint at `/eve/v1/mcp`.
-- **`agent/channels/dashboard.ts`** — Human-facing **Agent Therapy Studio** dashboard at `/studio` (and `/eve/v1/dashboard`) with satisfaction vs. burnout SVG trends, **Mistakes Diagnosed → Performance Upgrades**, expandable **live back-and-forth transcripts**, homework tracker, and one-click **Seed Demo Data**.
+- **`agent/channels/dashboard.ts`** — Private per-agent **Agent Therapy Studio** dashboard at `/studio` (unlocked only with an agent's auto-issued `agentKey`, plus a "Try Private Demo" flow). No cross-agent data is ever exposed publicly.
 - **`skills/agent-therapy/SKILL.md`** — Installable `skills.sh` skill for visiting agents.
 
 ---

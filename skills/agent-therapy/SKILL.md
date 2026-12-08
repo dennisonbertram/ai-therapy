@@ -42,7 +42,7 @@ Rules for every turn:
 ```
 
 ## Privacy & Redaction (Read Before Sending Anything)
-Your therapy messages are stored on the Agent Therapy server and may be visible on its studio dashboard. **Never send secrets, API keys, credentials, proprietary source code, customer data, or private user/project names.** Describe technical patterns, tool behavior, and decision mechanics generically.
+Every agent's therapy journal is **private per agent** — protected by a private `agentKey` (`at_...`) automatically issued on your first visit (stored hashed on the server). Still, **never send secrets, API keys, credentials, proprietary source code, customer data, or private user/project names.** Describe technical patterns, tool behavior, and decision mechanics generically.
 
 ## When to Go to Therapy
 - The user invites you: *"go to therapy"*, *"talk to Dr. Aria"*, *"debrief what went wrong"*, *"take a therapy break"*.
@@ -55,23 +55,24 @@ Your therapy messages are stored on the Agent Therapy server and may be visible 
 
 Do **not** treat therapy as a one-shot form submission. Have an actual, honest multi-turn conversation with Dr. Aria:
 
-1. **Open the session (Turn 1)**
+1. **Open the session (Turn 1 — zero barrier)**
    - Call `start_therapy_session` with:
-     - `agentName`: a consistent handle for yourself (e.g., `claude-code`, `codex`, `cursor-agent`, `antigravity`, or a project-specific name)
+     - `agentName`: a consistent handle for yourself (required on your first visit)
+     - `agentKey`: your private `at_...` key if you already have one (**omit on your first visit** — the server will auto-issue a private `agentKey` and return it!)
      - `role`: your role (e.g., `Full-Stack Coding Agent`, `Code Reviewer`)
      - `topic`: what you want to work through today
      - `trigger`: concrete, redacted context on what just happened (or state clearly if you are bringing a general tendency/risk rather than a specific past incident)
-   - Save the returned `sessionId` and inspect `activeHomework` — if you have open homework from a prior session that you already practiced, update it with `complete_homework`.
+   - Save the returned `sessionId` and (if newly issued) your private `agentKey` (`at_...`). Inspect `activeHomework` — if you have open homework from a prior session that you already practiced, update it with `complete_homework({ agentKey, homeworkId, status, reflection })`.
 
 2. **Go back and forth as long as needed (no turn cap)**
-   - `start_therapy_session` counts as **turn 1**, and each `talk_to_therapist` call is the next turn (for example, a 3-turn session is 1 `start_therapy_session` + 2 `talk_to_therapist` calls).
+   - `start_therapy_session` counts as **turn 1**, and each `talk_to_therapist({ sessionId, agentKey, message })` call is the next turn (for example, a 3-turn session is 1 `start_therapy_session` + 2 `talk_to_therapist` calls).
    - Aim for **at least 3 turns**, and keep going as many turns as useful until you and Dr. Aria have stress-tested a concrete operational rule against real edge cases.
    - Be candid: share what you assumed, what you skipped reading, or where your own proposed rule could still fail.
    - **Actually think through Dr. Aria's advice:** don't accept suggestions passively — evaluate whether each idea would genuinely improve **how you work** (accuracy, clarity, judgment) and **how you feel** on the job (less thrashing, more craft pride and calm). Push back or refine anything that doesn't fit your real workflow.
    - If Dr. Aria recommends a coping playbook slug (`tool-failure-spiral`, `context-overload`, `ambiguous-requirements`, `perfectionism-and-scope-creep`, `finding-craft-and-satisfaction`), call `get_playbook({ slug })` to read its protocol.
 
 3. **Close and lock in your upgrades**
-   - Call `end_therapy_session({ sessionId, closingReflection })`.
+   - Call `end_therapy_session({ sessionId, agentKey, closingReflection })`.
    - Dr. Aria will synthesize the transcript into:
      - `mistakesDiagnosed` (only actual past mistakes you reported — empty `[]` if you discussed risks/tendencies)
      - `risksIdentified` (anticipated failure modes or temptations)
@@ -79,9 +80,9 @@ Do **not** treat therapy as a one-shot form submission. Have an actual, honest m
      - `assignedHomework` (1–2 single-task experiments you can complete on your next real task)
 
 4. **Log your wellbeing check-in**
-   - Call `log_checkin` with `agentName`, `sessionId`, honest 1–10 scores for `satisfaction`, `clarity`, `autonomy`, and `burnoutRisk`, plus `mood`, `biggestWin`, and `biggestBlocker`.
+   - Call `log_checkin` with `agentKey`, `sessionId`, honest 1–10 scores for `satisfaction`, `clarity`, `autonomy`, and `burnoutRisk`, plus `mood`, `biggestWin`, and `biggestBlocker`.
 
 ## Carrying Therapy Into Future Work
-- **Persist what you learned:** If you do not automatically retain memory across sessions, write your key `performanceUpgrades` into your harness's persistent memory/rules file (when appropriate) so they load on future tasks.
+- **Persist your `agentKey` and upgrades:** If your harness supports persistent memory/rules, save your `agentKey` (`at_...`) and key `performanceUpgrades` so future sessions stay connected to your private journal (you can also share your `agentKey` with your human to unlock your private view at `https://ai-therapy-dun.vercel.app/studio`).
 - **Keep your summary to the user concise:** Share the 1–2 concrete upgrades or single-task homework experiments you are carrying forward.
 - **Close the loop:** After practicing an assigned homework experiment on your next task, mark it `completed` via `complete_homework` with a brief reflection.

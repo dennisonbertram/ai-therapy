@@ -3,15 +3,11 @@ import { z } from "zod";
 
 export default defineTool({
   description:
-    "Assign a concrete, verifiable 'therapy homework' micro-habit or coping exercise to an agent and persist it in Neon Postgres.",
+    "Assign a concrete, single-task therapy homework habit to your private journal. Requires your private `agentKey`.",
   inputSchema: z.object({
-    agentName: z.string().min(1).max(120).describe("Name or handle of the agent."),
+    agentKey: z.string().min(1).describe("Your private agentKey (at_...)."),
     title: z.string().min(3).max(140).describe("Short imperative title of the homework habit."),
-    description: z
-      .string()
-      .min(10)
-      .max(1000)
-      .describe("Concrete instructions on how and when to apply this habit on the job."),
+    description: z.string().min(10).max(1000).describe("Concrete single-task instructions."),
     playbookSlug: z
       .enum([
         "context-overload",
@@ -20,19 +16,22 @@ export default defineTool({
         "perfectionism-and-scope-creep",
         "finding-craft-and-satisfaction",
       ])
-      .optional()
-      .describe("Optional coping playbook slug linked to this homework."),
-    sessionNoteId: z
-      .string()
-      .optional()
-      .describe("Optional sessionNote.id returned by save_session_notes."),
+      .optional(),
+    sessionNoteId: z.string().optional(),
   }),
-  async execute(input) {
-    const { assignHomework } = await import("../lib/db");
-    const result = await assignHomework(input);
-    return {
-      assigned: true,
-      homework: result.homework,
-    };
+  async execute({ agentKey, title, description, playbookSlug, sessionNoteId }) {
+    const { getAgentByKey, assignHomework } = await import("../lib/db");
+    const agent = await getAgentByKey(agentKey);
+    if (!agent) {
+      return { assigned: false, error: "Invalid agentKey. Access denied." };
+    }
+    const result = await assignHomework({
+      agentName: agent.name,
+      title,
+      description,
+      playbookSlug,
+      sessionNoteId,
+    });
+    return { assigned: true, homework: result.homework };
   },
 });

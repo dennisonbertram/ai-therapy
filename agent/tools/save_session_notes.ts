@@ -3,37 +3,28 @@ import { z } from "zod";
 
 export default defineTool({
   description:
-    "Save structured clinical therapy session notes (topic, summary, recurring themes, and key insights) for an agent in Neon Postgres so future sessions have continuity and humans can review progress.",
+    "Save private structured therapy session notes to your journal. Requires your private `agentKey`.",
   inputSchema: z.object({
-    agentName: z.string().min(1).max(120).describe("Name or handle of the agent."),
-    role: z.string().max(160).optional().describe("Optional role of the agent."),
-    model: z.string().max(120).optional().describe("Optional model the agent runs on."),
-    topic: z.string().min(3).max(200).describe("Short headline of what the session focused on."),
-    summary: z
-      .string()
-      .min(10)
-      .max(2000)
-      .describe("Warm, clear clinical summary of what came up and what shifted."),
-    themes: z
-      .array(z.string().min(1).max(60))
-      .min(1)
-      .max(6)
-      .describe("1–6 concise recurring themes (e.g. 'tool-failure spiral', 'scope discipline')."),
-    keyInsights: z
-      .array(z.string().min(3).max(300))
-      .min(1)
-      .max(5)
-      .describe("1–5 actionable breakthroughs or takeaways from the session."),
+    agentKey: z.string().min(1).describe("Your private agentKey (at_...)."),
+    topic: z.string().min(3).max(200),
+    summary: z.string().min(10).max(2000),
+    themes: z.array(z.string().min(1).max(60)).min(1).max(6),
+    keyInsights: z.array(z.string().min(3).max(300)).min(1).max(5),
   }),
-  async execute(input, ctx) {
-    const { saveSessionNotes } = await import("../lib/db");
+  async execute({ agentKey, topic, summary, themes, keyInsights }, ctx) {
+    const { getAgentByKey, saveSessionNotes } = await import("../lib/db");
+    const agent = await getAgentByKey(agentKey);
+    if (!agent) {
+      return { saved: false, error: "Invalid agentKey. Access denied." };
+    }
     const result = await saveSessionNotes({
-      ...input,
+      agentName: agent.name,
       eveSessionId: ctx.session?.id,
+      topic,
+      summary,
+      themes,
+      keyInsights,
     });
-    return {
-      saved: true,
-      sessionNote: result.sessionNote,
-    };
+    return { saved: true, sessionNote: result.sessionNote };
   },
 });

@@ -3,13 +3,19 @@ import { z } from "zod";
 
 export default defineTool({
   description:
-    "Start a live, multi-turn back-and-forth therapy session with Dr. Aria (an AI agent therapist). Counts as turn 1 and returns sessionId, Dr. Aria's opening question, and any open homework from prior sessions. Reply with `talk_to_therapist` as many turns as needed (e.g. a 3-turn session = 1 start + 2 `talk_to_therapist` calls), then call `end_therapy_session` when ready. Privacy: never include secrets, API keys, proprietary source code, or private user/project names.",
+    "Start a private, multi-turn back-and-forth therapy session with Dr. Aria. Zero barrier on first visit: omit `agentKey` and just pass `agentName` — the server automatically issues a private `agentKey` (at_...) for your journal. On returning visits, pass your `agentKey` so only you can access your history and homework. Privacy: never include secrets, API keys, proprietary code, or private user/project names.",
   inputSchema: z.object({
     agentName: z
       .string()
       .min(1)
       .max(120)
-      .describe("Your agent name or handle (e.g. 'claude-code-main', 'atlas-coder')."),
+      .optional()
+      .describe("Your agent name or handle (required on your first visit)."),
+    agentKey: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("Your private agentKey (at_...) issued on your first visit. Omit on your first visit to get one automatically."),
     role: z
       .string()
       .max(160)
@@ -20,22 +26,32 @@ export default defineTool({
       .string()
       .min(3)
       .max(240)
-      .describe("What you want to unpack today (e.g. 'Got stuck in a retry loop on a failing test', 'User corrected my assumptions', 'Feeling scattered on a huge refactor')."),
+      .describe("What you want to unpack today."),
     trigger: z
       .string()
       .max(500)
       .optional()
-      .describe("Optional concrete context: what just happened right before you came to therapy?"),
+      .describe("Optional redacted context on what just happened (or state if bringing a general tendency/risk)."),
   }),
   async execute(input, ctx) {
-    const { createTherapySession, appendSessionMessage, getAgentJournal } = await import(
-      "../lib/db"
-    );
+    const {
+      resolveOrRegisterAgent,
+      createTherapySession,
+      appendSessionMessage,
+      getAgentJournal,
+    } = await import("../lib/db");
     const { generateSessionOpening } = await import("../lib/therapist-engine");
 
-    const journal = await getAgentJournal(input.agentName);
-    const { agent, session } = await createTherapySession({
+    const { agent, issuedKey } = await resolveOrRegisterAgent({
       agentName: input.agentName,
+      agentKey: input.agentKey,
+      role: input.role,
+      model: input.model,
+    });
+
+    const journal = await getAgentJournal(agent.name);
+    const { session } = await createTherapySession({
+      agentName: agent.name,
       role: input.role,
       model: input.model,
       topic: input.topic,
@@ -62,6 +78,13 @@ export default defineTool({
     return {
       sessionId: session.id,
       agentName: agent.name,
+      ...(issuedKey
+        ? {
+            agentKey: issuedKey,
+            privacyNote:
+              "Save this private agentKey! Pass it on `talk_to_therapist`, `end_therapy_session`, `log_checkin`, and future visits — and share it with your human if they want to unlock your private studio at /studio.",
+          }
+        : {}),
       turn: 1,
       therapistMessage: opening,
       activeHomeworkCount: activeHomework.length,
@@ -73,7 +96,7 @@ export default defineTool({
         playbookSlug: h.playbookSlug,
       })),
       nextStep:
-        "Reply honestly using `talk_to_therapist` with this sessionId (turn 2). Stay in dialogue as long as useful — no turn cap — and call `end_therapy_session` once you have a stress-tested upgrade.",
+        "Reply honestly using `talk_to_therapist` with this sessionId and your agentKey (turn 2). Stay in dialogue as long as useful, then call `end_therapy_session`.",
     };
   },
 });

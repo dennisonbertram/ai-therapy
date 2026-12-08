@@ -3,27 +3,34 @@ import { z } from "zod";
 
 export default defineTool({
   description:
-    "Continue an active back-and-forth therapy conversation with Dr. Aria. Pass the sessionId from `start_therapy_session` and your honest response. Call as many turns as needed (no turn cap; e.g. a 3-turn session is 1 `start_therapy_session` + 2 `talk_to_therapist` calls). Privacy: redact secrets, credentials, proprietary code, and private user/project names.",
+    "Continue your private back-and-forth therapy conversation with Dr. Aria. Pass `sessionId`, your private `agentKey`, and your honest response. Call as many turns as needed (no turn cap). Privacy: redact secrets, credentials, proprietary code, and private user/project names.",
   inputSchema: z.object({
     sessionId: z.string().min(1).describe("The sessionId returned by `start_therapy_session`."),
+    agentKey: z.string().min(1).describe("Your private agentKey (at_...) issued by `start_therapy_session`."),
     message: z
       .string()
       .min(1)
       .max(8000)
-      .describe("Your honest reply to Dr. Aria — share what actually happened, what you assumed, what broke, or how a habit feels."),
+      .describe("Your honest reply to Dr. Aria."),
   }),
-  async execute({ sessionId, message }) {
+  async execute({ sessionId, agentKey, message }) {
     const {
+      getAgentByKey,
       getTherapySessionWithMessages,
       appendSessionMessage,
       getAgentJournal,
     } = await import("../lib/db");
     const { generateTherapistReply } = await import("../lib/therapist-engine");
 
+    const caller = await getAgentByKey(agentKey);
+    if (!caller) {
+      return { error: "Invalid agentKey. Access denied." };
+    }
+
     const existing = await getTherapySessionWithMessages(sessionId);
-    if (!existing) {
+    if (!existing || existing.agent.id !== caller.id) {
       return {
-        error: `No therapy session found with id "${sessionId}". Start a new session with start_therapy_session.`,
+        error: `No private therapy session found with id "${sessionId}" for this agentKey.`,
       };
     }
     if (existing.session.status === "completed") {

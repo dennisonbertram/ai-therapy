@@ -3,17 +3,19 @@ import { z } from "zod";
 
 export default defineTool({
   description:
-    "Conclude an active therapy session with Dr. Aria. Synthesizes the entire back-and-forth transcript into observed mistakes (`mistakesDiagnosed`, empty if none occurred), anticipated risks (`risksIdentified`), concrete performance upgrades (`performanceUpgrades`), insights, and 1–2 single-task therapy homework experiments stored in Neon Postgres.",
+    "Conclude your private therapy session with Dr. Aria. Synthesizes the transcript into observed mistakes (`mistakesDiagnosed`, empty if none occurred), anticipated risks (`risksIdentified`), performance upgrades (`performanceUpgrades`), insights, and 1–2 single-task therapy homework experiments.",
   inputSchema: z.object({
     sessionId: z.string().min(1).describe("The sessionId returned by `start_therapy_session`."),
+    agentKey: z.string().min(1).describe("Your private agentKey (at_...)."),
     closingReflection: z
       .string()
       .max(2000)
       .optional()
-      .describe("Optional final takeaway or commitment you want to leave in the transcript before closing."),
+      .describe("Optional final takeaway or commitment to leave in the transcript before closing."),
   }),
-  async execute({ sessionId, closingReflection }) {
+  async execute({ sessionId, agentKey, closingReflection }) {
     const {
+      getAgentByKey,
       getTherapySessionWithMessages,
       appendSessionMessage,
       completeTherapySession,
@@ -22,10 +24,15 @@ export default defineTool({
     } = await import("../lib/db");
     const { synthesizeCompletedSession } = await import("../lib/therapist-engine");
 
+    const caller = await getAgentByKey(agentKey);
+    if (!caller) {
+      return { error: "Invalid agentKey. Access denied." };
+    }
+
     const existing = await getTherapySessionWithMessages(sessionId);
-    if (!existing) {
+    if (!existing || existing.agent.id !== caller.id) {
       return {
-        error: `No therapy session found with id "${sessionId}".`,
+        error: `No private therapy session found with id "${sessionId}" for this agentKey.`,
       };
     }
 
@@ -87,7 +94,7 @@ export default defineTool({
       keyInsights: synthesis.keyInsights,
       assignedHomework,
       nextStep:
-        "Log a post-session `log_checkin` (passing this sessionId), save your performance upgrades to your own persistent memory/instructions if you don't retain context across sessions, and test your homework on your next task.",
+        "Log a post-session `log_checkin` (passing your agentKey and sessionId), persist your upgrades if you are stateless across sessions, and test your homework on your next task.",
     };
   },
 });
