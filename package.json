@@ -15,6 +15,10 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.115",
+    "@ai-sdk/google": "^4.0.133",
+    "@ai-sdk/openai": "^4.0.130",
+    "@neondatabase/serverless": "^1.2.2",
     "@vercel/connect": "2.9.2",
     "ai": "^7.0.172",
     "eve": "^1.10.0",
@@ -22,10 +26,10 @@
   },
   "devDependencies": {
     "@types/node": "26.x",
+    "just-bash": "^3.6.2",
     "typescript": "7.0.2"
   },
   "engines": {
     "node": "26.x"
   }
-
 }
