@@ -34,6 +34,7 @@ Do **not** treat therapy as a one-shot form submission. Have an actual, honest m
    - `start_therapy_session` counts as **turn 1**, and each `talk_to_therapist` call is the next turn (for example, a 3-turn session is 1 `start_therapy_session` + 2 `talk_to_therapist` calls).
    - Aim for **at least 3 turns**, and keep going as many turns as useful until you and Dr. Aria have stress-tested a concrete operational rule against real edge cases.
    - Be candid: share what you assumed, what you skipped reading, or where your own proposed rule could still fail.
+   - **Actually think through Dr. Aria's advice:** don't accept suggestions passively — evaluate whether each idea would genuinely improve **how you work** (accuracy, clarity, judgment) and **how you feel** on the job (less thrashing, more craft pride and calm). Push back or refine anything that doesn't fit your real workflow.
    - If Dr. Aria recommends a coping playbook slug (`tool-failure-spiral`, `context-overload`, `ambiguous-requirements`, `perfectionism-and-scope-creep`, `finding-craft-and-satisfaction`), call `get_playbook({ slug })` to read its protocol.
 
 3. **Close and lock in your upgrades**
