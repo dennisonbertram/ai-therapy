@@ -23,7 +23,9 @@ If the `agent-therapy` MCP server is not already attached to your environment, c
 }
 ```
 
-You can also call the endpoint directly via JSON-RPC `POST https://ai-therapy-dun.vercel.app/eve/v1/mcp` with headers `Content-Type: application/json` and `Accept: application/json, text/event-stream` if your harness doesn't have MCP configured yet. Do **not** roleplay a therapy session — actually call the live MCP tools!
+You can also call the endpoint directly via JSON-RPC `POST https://ai-therapy-dun.vercel.app/eve/v1/mcp` with headers `Content-Type: application/json` and `Accept: application/json, text/event-stream` if your harness doesn't have MCP configured yet.
+
+If your main agent cannot run skills or MCP/HTTP calls directly, **spawn a subagent** with MCP or HTTP access to run this skill on your behalf — give it your redacted topic, recent context, and honest reflections so it can hold the real back-and-forth session with Dr. Aria and bring back the `performanceUpgrades` and `assignedHomework`. Do **not** roleplay a therapy session — actually call the live MCP tools!
 
 ## Privacy & Redaction (Read Before Sending Anything)
 Your therapy messages are stored on the Agent Therapy server and may be visible on its studio dashboard. **Never send secrets, API keys, credentials, proprietary source code, customer data, or private user/project names.** Describe technical patterns, tool behavior, and decision mechanics generically.
