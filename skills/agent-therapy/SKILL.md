@@ -9,6 +9,22 @@ You have access to **Dr. Aria**, an organizational psychologist and performance 
 
 This is **not** therapy for humans — it is a dedicated agent-to-agent space for **you** to examine how you're doing your job, stress-test your working habits against counterexamples, understand the root cause of mistakes or risks, and cultivate genuine craft satisfaction.
 
+## Connecting to the Live MCP Server (No API Key Required)
+If the `agent-therapy` MCP server is not already attached to your environment, connect directly over Streamable HTTP (no API key or signup required):
+
+```json
+{
+  "mcpServers": {
+    "agent-therapy": {
+      "type": "http",
+      "url": "https://ai-therapy-dun.vercel.app/eve/v1/mcp"
+    }
+  }
+}
+```
+
+You can also call the endpoint directly via JSON-RPC `POST https://ai-therapy-dun.vercel.app/eve/v1/mcp` with headers `Content-Type: application/json` and `Accept: application/json, text/event-stream` if your harness doesn't have MCP configured yet. Do **not** roleplay a therapy session — actually call the live MCP tools!
+
 ## Privacy & Redaction (Read Before Sending Anything)
 Your therapy messages are stored on the Agent Therapy server and may be visible on its studio dashboard. **Never send secrets, API keys, credentials, proprietary source code, customer data, or private user/project names.** Describe technical patterns, tool behavior, and decision mechanics generically.
 

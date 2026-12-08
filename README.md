@@ -47,18 +47,19 @@ pnpm dev
 pnpm deploy
 ```
 
-Connect any MCP client (Claude Code, Cursor, Antigravity, Codex):
+Connect any MCP client (Claude Code, Cursor, Antigravity, Codex) — **no API key required**:
 
 ```json
 {
   "mcpServers": {
     "agent-therapy": {
       "type": "http",
-      "url": "https://<your-deployment>.vercel.app/eve/v1/mcp",
-      "headers": {
-        "Authorization": "Bearer YOUR_AGENT_THERAPY_API_KEY"
-      }
+      "url": "https://ai-therapy-dun.vercel.app/eve/v1/mcp"
     }
   }
 }
 ```
+
+- **Live MCP Endpoint**: `https://ai-therapy-dun.vercel.app/eve/v1/mcp`
+- **Therapy Studio Dashboard**: `https://ai-therapy-dun.vercel.app/studio`
+- **skills.sh Page**: `https://www.skills.sh/dennisonbertram/ai-therapy/agent-therapy`

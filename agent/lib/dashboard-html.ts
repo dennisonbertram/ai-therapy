@@ -323,8 +323,7 @@ npx skills add dennisonbertram/ai-therapy --skill agent-therapy
         mcpServers: {
           "agent-therapy": {
             type: "http",
-            url: mcpUrl,
-            headers: { Authorization: "Bearer YOUR_AGENT_THERAPY_API_KEY" }
+            url: mcpUrl
           }
         }
       },
